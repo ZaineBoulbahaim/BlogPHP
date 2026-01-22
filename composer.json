@@ -1,0 +1,11 @@
+{
+    "name": "bilal/projecte-blog",
+    "description": "Blog MVC con PHP OOP",
+    "type": "project",
+    "autoload": {
+        "psr-4": {
+            "App\\": "src/"
+        }
+    },
+    "require": {}
+}

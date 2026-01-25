@@ -7,10 +7,14 @@ use App\Models\User;
 use App\Services\AuthService;
 use Exception;
 
+/**
+ * Controlador encargado de la autenticación de usuarios
+ */
 class AuthController extends Controller
 {
     protected AuthService $authService;
 
+    // Inicializa el servicio de autenticación
     public function __construct()
     {
         $this->authService = new AuthService();
@@ -25,35 +29,46 @@ class AuthController extends Controller
     /** Procesar login */
     public function login()
     {
+        // Recoge credenciales del formulario
         $email = $_POST['email'] ?? '';
         $password = $_POST['password'] ?? '';
 
-        // Validación básica
+        // Validación básica de email y contraseña
         if (!$this->authService->validateEmail($email) || empty($password)) {
-            echo "Email o contraseña inválidos";
-            return;
+            setFlash('error', 'Email o contraseña inválidos');
+            redirect('/login');
         }
 
+        // Busca el usuario y verifica la contraseña
         $user = User::getByEmail($email);
         if (!$user || !password_verify($password, $user['password'])) {
-            echo "Email o contraseña incorrectos";
-            return;
+            setFlash('error', 'Email o contraseña incorrectos');
+            redirect('/login');
         }
 
-        // Login exitoso, guardamos en sesión
-        session_start();
+        // Guarda los datos del usuario en sesión
         $_SESSION['user_id'] = $user['id'];
         $_SESSION['user_email'] = $user['email'];
+        $_SESSION['user'] = $user;
 
-        header('Location: /Projecte-Blog/public');
+        // Actualiza la fecha del último login
+        $userModel = new User();
+        $userModel->updateLastLogin($user['id']);
+
+        // Redirige al inicio tras login correcto
+        setFlash('success', '¡Bienvenido de nuevo, ' . $user['name'] . '!');
+        header("Location: " . baseUrl('/')); 
+        exit;
     }
 
     /** Logout */
     public function logout()
     {
+        // Cierra la sesión del usuario
         session_start();
         session_destroy();
-        header('Location: /Projecte-Blog/public');
+        header("Location: " . baseUrl('/')); 
+        exit;
     }
 
     /** Mostrar formulario de registro */
@@ -65,33 +80,39 @@ class AuthController extends Controller
     /** Procesar registro */
     public function register()
     {
+        // Recoge datos del formulario de registro
         $email = $_POST['email'] ?? '';
         $password = $_POST['password'] ?? '';
         $confirm = $_POST['password_confirm'] ?? '';
 
+        // Valida el formato del email
         if (!$this->authService->validateEmail($email)) {
             echo "Email inválido";
             return;
         }
 
+        // Valida la seguridad de la contraseña
         if (!$this->authService->validatePassword($password)) {
             echo "Contraseña no cumple requisitos";
             return;
         }
 
+        // Comprueba que las contraseñas coinciden
         if ($password !== $confirm) {
             echo "Las contraseñas no coinciden";
             return;
         }
 
-        // Crear usuario
+        // Crea el usuario en la base de datos
         $userModel = new User();
         $userModel->create([
             'email' => $email,
             'password' => password_hash($password, PASSWORD_DEFAULT)
         ]);
 
-        header('Location: /Projecte-Blog/public/login');
+        // Redirige al login tras registro correcto
+        header("Location: " . baseUrl('/login'));
+        exit;
     }
 
     /** Mostrar formulario de recuperación de contraseña */
@@ -100,19 +121,22 @@ class AuthController extends Controller
         $this->renderViewPage('auth/forgot-password');
     }
 
+    // Genera y envía el enlace de recuperación de contraseña
     public function sendResetLink()
-    {
+    { 
         $email = $_POST['email'] ?? '';
         $authService = new \App\Services\AuthService();
 
         $errors = [];
 
+        // Valida el email introducido
         if (!$authService->validateEmail($email)) {
             $errors[] = "Email no válido";
             $this->renderViewPage('auth/forgot-password', ['errors' => $errors]);
             return;
         }
 
+        // Genera el token de recuperación
         $token = $authService->createPasswordResetToken($email);
         if (!$token) {
             $errors[] = "No se pudo generar el token";
@@ -120,23 +144,20 @@ class AuthController extends Controller
             return;
         }
 
-        // Crear enlace seguro
+        // Crea el enlace seguro de reseteo
         $resetLink = "http://localhost/Projecte-Blog/public/reset-password?token=$token";
 
-        // En producción: enviar por email
-        // mail($email, "Recuperar contraseña", "Haz clic aquí para cambiar tu contraseña: $resetLink");
-
-        // En desarrollo: mostramos en un alert o en la web temporalmente
+        // Muestra el enlace en entorno de desarrollo
         $success = "Se ha enviado un link de recuperación al email. <br>
                     Para pruebas, haz clic aquí: <a href='$resetLink'>$resetLink</a>";
 
         $this->renderViewPage('auth/forgot-password', ['success' => $success]);
     }
 
-
     /** Mostrar formulario para cambiar contraseña */
     public function showResetPassword(string $token)
     {
+        // Verifica que el token sea válido
         $tokenData = $this->authService->verifyResetToken($token);
         if (!$tokenData) {
             echo "Token inválido o expirado";
@@ -149,26 +170,31 @@ class AuthController extends Controller
     /** Procesar cambio de contraseña */
     public function resetPassword()
     {
+        // Recoge datos del formulario
         $token = $_POST['token'] ?? '';
         $password = $_POST['password'] ?? '';
         $confirm = $_POST['password_confirm'] ?? '';
 
+        // Valida el token
         $tokenData = $this->authService->verifyResetToken($token);
         if (!$tokenData) {
             echo "Token inválido o expirado";
             return;
         }
 
+        // Valida la nueva contraseña
         if (!$this->authService->validatePassword($password)) {
             echo "Contraseña no cumple los requisitos";
             return;
         }
 
+        // Comprueba coincidencia de contraseñas
         if ($password !== $confirm) {
             echo "Las contraseñas no coinciden";
             return;
         }
 
+        // Actualiza la contraseña del usuario
         $this->authService->updatePassword($tokenData['email'], $password);
         echo "Contraseña actualizada correctamente. Puedes iniciar sesión.";
     }
@@ -176,6 +202,7 @@ class AuthController extends Controller
     /** Método auxiliar para renderizar vistas con layout */
     protected function renderViewPage(string $view, array $data = [])
     {
+        // Renderiza la vista dentro del layout principal
         extract($data);
         ob_start();
         require __DIR__ . '/../Views/' . $view . '.php';

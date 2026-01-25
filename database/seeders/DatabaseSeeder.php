@@ -59,8 +59,19 @@ class DatabaseSeeder
             }
         }
 
-        echo "✅ {$count} usuarios insertados\n\n";
+        // 👉 SI NO se han creado usuarios nuevos, usar los existentes
+        if (empty($this->createdUsers)) {
+            echo "ℹ️  Usando usuarios existentes...\n";
+            $this->createdUsers = $this->userModel->getAll();
+
+            if (empty($this->createdUsers)) {
+                throw new \Exception("No hay usuarios en la base de datos");
+            }
+        }
+
+        echo "✅ " . count($this->createdUsers) . " usuarios disponibles\n\n";
     }
+
 
     /**
      * Seed posts table
@@ -103,7 +114,7 @@ class DatabaseSeeder
         $daysAgo = $index;
 
         $postData = [
-            'title' => "{$title} (User {$userId})",
+            'title' => "{$title}",
             'slug' => $this->postModel->generateSlug($title),
             'content' => $this->generateContent($userId),
             'author_id' => $userId,
@@ -180,7 +191,7 @@ class DatabaseSeeder
             "Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum."
         ];
 
-        return implode("\n\n", $paragraphs) . "\n\n**Post escrito por el usuario {$userId}.**";
+        return implode("\n\n", $paragraphs);
     }
 
     /**

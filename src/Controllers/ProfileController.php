@@ -2,34 +2,43 @@
 
 namespace App\Controllers;
 
+use App\Core\Controller;
 use App\Models\User;
 use App\Models\Post;
 
 /**
  * Controlador encargado del perfil de usuario
  */
-class ProfileController
+class ProfileController extends Controller
 {
     /**
      * Muestra el perfil del usuario autenticado
      */
     public function show()
     {
-        // Si no hay usuario logueado, redirigimos al login
-        if (!auth()) {
+        // Comprueba que el usuario esté autenticado
+        if (!isAuthenticated()) {
             redirect('/login');
         }
 
-        // Usuario autenticado (helper auth())
-        $user = auth();
+        // Obtiene el ID del usuario autenticado
+        $userId = authUserId();
 
-        // Obtenemos los posts del usuario
+        // Obtiene los datos del usuario
+        $userModel = new User();
+        $user = $userModel->findById($userId);
+
+        if (!$user) {
+            redirect('/login');
+        }
+
+        // Obtiene los posts del usuario
         $postModel = new Post();
-        $posts = $postModel->getByUser($user['id']);
+        $posts = $postModel->getByUser($userId);
 
-        // Cargamos la vista del perfil
-        view('profile/show', [
-            'user'  => $user,
+        // Renderiza la vista del perfil
+        $this->renderViewPage('profile/show', [
+            'user' => $user,
             'posts' => $posts
         ]);
     }
@@ -39,14 +48,23 @@ class ProfileController
      */
     public function edit()
     {
-        // Comprobamos autenticación
-        if (!auth()) {
+        // Verifica que el usuario esté autenticado
+        if (!isAuthenticated()) {
             redirect('/login');
         }
 
-        // Cargamos vista con los datos actuales del usuario
-        view('profile/edit', [
-            'user' => auth()
+        // Obtiene los datos actuales del usuario
+        $userId = authUserId();
+        $userModel = new User();
+        $user = $userModel->findById($userId);
+
+        if (!$user) {
+            redirect('/login');
+        }
+
+        // Renderiza la vista de edición del perfil
+        $this->renderViewPage('profile/edit', [
+            'user' => $user
         ]);
     }
 
@@ -55,21 +73,56 @@ class ProfileController
      */
     public function update()
     {
-        // Seguridad: solo usuarios logueados
-        if (!auth()) {
+        // Comprueba autenticación
+        if (!isAuthenticated()) {
             redirect('/login');
         }
 
-        // Modelo User
+        // Obtiene el usuario autenticado
+        $userId = authUserId();
         $userModel = new User();
 
-        // Actualizamos nombre y biografía
-        $userModel->update(auth()['id'], [
-            'name' => $_POST['name'],
-            'bio'  => $_POST['bio']
+        // Recoge y valida los datos del formulario
+        $name = trim($_POST['name'] ?? '');
+        $bio = trim($_POST['bio'] ?? '');
+
+        if (empty($name)) {
+            setFlash('error', 'El nombre es obligatorio');
+            redirect('/profile/edit');
+        }
+
+        // Actualiza los datos del usuario en la base de datos
+        $updated = $userModel->updateUser($userId, [
+            'name' => $name,
+            'bio' => $bio
         ]);
 
-        // Volvemos al perfil
+        if ($updated) {
+            // Sincroniza los datos de la sesión
+            if (isset($_SESSION['user'])) {
+                $_SESSION['user']['name'] = $name;
+                $_SESSION['user']['bio'] = $bio;
+            }
+            
+            setFlash('success', 'Perfil actualizado correctamente');
+        } else {
+            setFlash('error', 'Error al actualizar el perfil');
+        }
+
+        // Redirige al perfil
         redirect('/profile');
+    }
+
+    /**
+     * Método auxiliar para renderizar vistas con layout
+     */
+    protected function renderViewPage(string $view, array $data = [])
+    {
+        extract($data);
+        ob_start();
+        require __DIR__ . '/../Views/' . $view . '.php';
+        $content = ob_get_clean();
+
+        require __DIR__ . '/../Views/layouts/app.php';
     }
 }

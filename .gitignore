@@ -1,0 +1,19 @@
+# Dependencias de PHP
+/vendor/
+
+# Configuración sensible (Base de datos)
+.env
+
+# Logs y archivos temporales
+/storage/logs/*.log
+/storage/cache/
+
+# Archivos subidos por usuarios (mantener carpeta, ignorar contenido)
+/storage/uploads/*
+!/storage/uploads/.gitkeep
+
+# Archivos de Sistema/IDEs
+.DS_Store
+.vscode/
+.idea/
+*.swp

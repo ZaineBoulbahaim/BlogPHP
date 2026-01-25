@@ -15,7 +15,7 @@
                     <?php endif; ?>
 
                     <!-- Formulario -->
-                    <form method="post" action="/Projecte-Blog/public/register">
+                    <form method="post" action="<?= baseUrl('/register') ?>">
                         <div class="mb-3">
                             <label for="name" class="form-label">Nombre</label>
                             <input type="text" id="name" name="name" class="form-control" placeholder="Nombre" required>
@@ -40,7 +40,7 @@
                     </form>
 
                     <div class="mt-3 text-center">
-                        <a href="/Projecte-Blog/public/login">¿Ya tienes una cuenta? Inicia sesión</a>
+                        <a href="<?= baseUrl('/login') ?>">¿Ya tienes una cuenta? Inicia sesión</a>
                     </div>
                 </div>
             </div>

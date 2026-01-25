@@ -15,7 +15,7 @@
                     <?php endif; ?>
 
                     <!-- Formulario -->
-                    <form method="post" action="/Projecte-Blog/public/login">
+                    <form method="post" action="<?= baseUrl('/login') ?>">
                         <div class="mb-3">
                             <label for="email" class="form-label">Email</label>
                             <input type="email" id="email" name="email" class="form-control" placeholder="Email" required>
@@ -30,7 +30,7 @@
                     </form>
 
                     <div class="mt-3 text-center">
-                        <a href="/Projecte-Blog/public/forgot-password">¿Olvidaste tu contraseña?</a>
+                        <a href="<?= baseUrl('/forgot-password') ?>">¿Olvidaste tu contraseña?</a>
                     </div>
                 </div>
             </div>
